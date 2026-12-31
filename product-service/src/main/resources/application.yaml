@@ -1,0 +1,41 @@
+spring:
+  application:
+    name: product-service
+  datasource:
+    url: jdbc:postgresql://localhost:5432/demo_ss12_promotion
+    username: postgres
+    password: 123456
+
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: update
+    show-sql: true
+    properties:
+      hibernate:
+        format_sql: true
+
+  data:
+    redis:
+      host: localhost
+      port: 6379
+      password: rikkeiacademy
+  cache:
+    type: redis
+    redis:
+      # Sản phẩm tự hết hạn sau 30 phút để Redis không bị đầy
+      time-to-live: 30m
+
+server:
+  port: 8081
+
+app:
+  # Giả lập truy vấn DB chậm để thấy rõ tác dụng của cache (đặt 0 để tắt)
+  db-delay-ms: 200
+
+eureka:
+  client:
+    register-with-eureka: true
+    fetch-registry: true
+    service-url:
+      defaultZone: http://localhost:8761/eureka/
