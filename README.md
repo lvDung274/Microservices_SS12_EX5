@@ -1,29 +1,43 @@
-# Session12 EX4 - Đồng bộ khuyến mãi với Redis Pub/Sub
+# Session12 EX5 - Giao tiếp Shipping / Order / Notification qua Kafka
 
 ```
-Admin -> promotion-service --lưu DB--> publish productId --> channel promotion-updates
-                                                               -> product-service xóa cache products::{id}
+Shipper bấm "Đã giao hàng"
+  -> shipping-service --ShippingStatusEvent--> topic shipping-status
+                                                  |-> order-service         (DELIVERED -> đơn hàng COMPLETED)
+                                                  |-> notification-service  (DELIVERED -> SMS chúc mừng, giả lập bằng log)
 ```
+
+Các service không gọi API của nhau.
 
 | Service | Port |
 |---|---|
-| eureka-service | 8761 |
-| product-service | 8081 |
-| promotion-service | 8082 |
+| shipping-service | 8083 |
+| order-service | 8084 |
+| notification-service | không mở port |
 
 ## Chạy
-Cần PostgreSQL (database `demo_ss12_promotion`) và Redis (6379, password `rikkeiacademy`).
-Chạy `./gradlew bootRun` trong từng thư mục, `eureka-service` trước.
+1. Kafka tại `localhost:9092`: `docker compose up -d` (bỏ qua nếu đã có Kafka chạy ở port này).
+2. PostgreSQL: `create database demo_ss12_shipping;`
+3. Chạy `./gradlew bootRun` trong từng thư mục service.
 
 ## Kiểm tra
 ```
-POST http://localhost:8081/api/v1/products     { "name": "iPhone", "price": 1000, "stock": 10 }
-GET  http://localhost:8081/api/v1/products/1   -> salePrice: null (lần sau đọc từ cache)
-PUT  http://localhost:8082/api/v1/promotions/1 { "salePrice": 800 }
-GET  http://localhost:8081/api/v1/products/1   -> salePrice: 800
-DELETE http://localhost:8082/api/v1/promotions/1
+POST http://localhost:8084/api/v1/orders              { "customerName": "An" }     -> id, status CREATED
+POST http://localhost:8083/api/v1/shipments/1/status  { "status": "IN_TRANSIT" }   -> đơn vẫn CREATED
+POST http://localhost:8083/api/v1/shipments/1/status  { "status": "DELIVERED" }
+GET  http://localhost:8084/api/v1/orders/1            -> status COMPLETED
 ```
+Log của notification-service có dòng `[SMS] Chúc mừng! ...`.
+
+Test tự động (dùng Kafka nhúng, không cần Docker/PostgreSQL): `./gradlew test`.
+
+## Thiết kế
+- Mỗi service một consumer group nên đều nhận đủ sự kiện.
+- Key = `orderId`: sự kiện của cùng một đơn giữ đúng thứ tự.
+- Service nhận đang tắt thì khi bật lại vẫn đọc tiếp các sự kiện còn lại (trong thời hạn lưu của Kafka).
 
 ## Giới hạn
-- Hai service dùng chung database: bảng `promotions` chỉ promotion-service ghi, product-service chỉ đọc.
-- Pub/Sub không lưu tin nhắn: nếu product-service đang tắt, cache cũ còn đến khi hết TTL 30 phút.
+- Kafka có thể giao trùng: order-service không bị ảnh hưởng, nhưng notification-service có thể gửi SMS hai lần.
+- shipping-service không lưu DB và không kiểm tra `orderId` có tồn tại hay không.
+
+Thư mục `eureka-service`, `product-service`, `promotion-service` thuộc phần Redis Pub/Sub trước đó, luồng này không dùng tới.

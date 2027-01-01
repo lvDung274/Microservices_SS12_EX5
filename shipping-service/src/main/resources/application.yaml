@@ -1,0 +1,23 @@
+spring:
+  application:
+    name: shipping-service
+  kafka:
+    bootstrap-servers: localhost:9092
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JacksonJsonSerializer
+      acks: all
+      properties:
+        # Không gửi tên class Java trong header: bên nhận tự khai báo class của mình
+        "[spring.json.add.type.headers]": false
+        # Kafka không sẵn sàng thì báo lỗi sớm cho shipper
+        "[max.block.ms]": 5000
+        "[request.timeout.ms]": 5000
+        "[delivery.timeout.ms]": 8000
+
+server:
+  port: 8083
+
+app:
+  topic:
+    shipping-status: shipping-status

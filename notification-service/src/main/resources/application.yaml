@@ -1,0 +1,20 @@
+spring:
+  application:
+    name: notification-service
+  kafka:
+    bootstrap-servers: localhost:9092
+    consumer:
+      # Mỗi service một group riêng -> service nào cũng nhận đủ mọi sự kiện
+      group-id: notification-service
+      auto-offset-reset: earliest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      # Message sai định dạng bị ghi log và bỏ qua thay vì làm kẹt consumer
+      value-deserializer: org.springframework.kafka.support.serializer.ErrorHandlingDeserializer
+      properties:
+        "[spring.deserializer.value.delegate.class]": org.springframework.kafka.support.serializer.JacksonJsonDeserializer
+        "[spring.json.value.default.type]": com.example.notificationservice.events.ShippingStatusEvent
+        "[spring.json.use.type.headers]": false
+
+app:
+  topic:
+    shipping-status: shipping-status
